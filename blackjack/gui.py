@@ -140,22 +140,20 @@ class BlackjackApp:
         action_row = tk.Frame(controls, bg="#081f19")
         action_row.grid(row=2, column=0, sticky="ew", pady=2)
         tk.Label(action_row, text="ACTIONS", bg="#081f19", fg=GOLD,
-                 font=("Segoe UI", 12, "bold")).pack(side="left", padx=(2, 10))
+                 font=("Segoe UI", 12, "bold")).grid(row=0, column=0, padx=(2, 8))
         self.deal_btn = self._make_button(action_row, "Deal [Enter]", self.deal, primary=True)
         self.hit_btn = self._make_button(action_row, "Hit [H]", self.hit, primary=False)
         self.stand_btn = self._make_button(action_row, "Stand [S]", self.stand, primary=False)
         self.double_btn = self._make_button(action_row, "Double", self.double_down, primary=False)
         self.split_btn = self._make_button(action_row, "Split", self.split, primary=False)
-        for button in (self.deal_btn, self.hit_btn, self.stand_btn, self.double_btn, self.split_btn):
-            button.pack(side="left", padx=4, ipadx=4, ipady=1)
-        for button, key in ((self.deal_btn, "deal"), (self.hit_btn, "hit"),
+        for column, (button, key) in enumerate(((self.deal_btn, "deal"), (self.hit_btn, "hit"),
                             (self.stand_btn, "stand"), (self.double_btn, "double"),
-                            (self.split_btn, "split")):
+                            (self.split_btn, "split")), start=1):
             wrapper = tk.Frame(action_row, bg="#081f19")
+            wrapper.grid(row=0, column=column, sticky="ew", padx=4)
+            action_row.grid_columnconfigure(column, weight=1, uniform="action_buttons")
             button.pack_forget()
-            # Keep each wrapper in the original control order so the actions stay visible.
-            wrapper.pack(side="left", padx=3)
-            button.pack(in_=wrapper, side="left")
+            button.pack(in_=wrapper, fill="x", expand=True, ipadx=4, ipady=1)
             self.tooltips.append(Tooltip(wrapper, TOOLTIP_TEXTS[key]))
             button._tooltip_wrapper = wrapper
 
