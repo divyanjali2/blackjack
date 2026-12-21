@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any, Callable, List, Optional, Tuple
 from tkinter import messagebox
 from .tooltip import CanvasItemTooltip, Tooltip
+from .ui_text import hand_total_label, status_message
 
 from .game import (DEALER_TURN, PLAYER_TURN, ROUND_OVER, Card, Game,
                    hand_value, load_save, recommend_move, save_data)
@@ -269,6 +270,9 @@ class BlackjackApp:
         self.balance_canvas.itemconfigure(self.balance_text, text=f"Balance  {self._balance_value}")
         self.balance_canvas.itemconfigure(self.bet_text, text=f"Bet  {self.bet_var.get()}")
         self.message_var.set(game.message)
+        change = game.balance - self._last_game_balance
+        prompt = status_message(game.phase, change, game.message)
+        self.message_var.set(prompt)
         outcome = game.message.lower()
         banner = ("#245d43" if "win" in outcome else "#743a40" if "lose" in outcome or "bust" in outcome
                   else "#66572f" if "push" in outcome else "#0a241d")
@@ -315,8 +319,10 @@ class BlackjackApp:
         for index, cards in enumerate(self.game.hands):
             hand_x = center_x if len(self.game.hands) == 1 else width * (0.30 if index == 0 else 0.70)
             active = len(self.game.hands) > 1 and self.game.phase == PLAYER_TURN and index == self.game.active_hand
-            self.draw_badge(canvas, int(hand_x), total_y, "PLAYER" if len(self.game.hands) == 1 else f"HAND {index + 1}",
-                            hand_value(cards), active)
+            badge = hand_total_label(cards)
+            self.draw_badge(canvas, int(hand_x), total_y,
+                            ("PLAYER " if len(self.game.hands) == 1 else f"HAND {index + 1} ") + badge,
+                            None, active)
             self._draw_hand(cards, int(hand_x), total_y - 63, False, active)
 
     def _draw_hand(self, cards: List[Card], center_x: int, y: int, hide_hole: bool, active: bool) -> None:

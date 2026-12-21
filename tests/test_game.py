@@ -6,6 +6,7 @@ from pathlib import Path
 from blackjack.game import (BETTING, PLAYER_TURN, ROUND_OVER, Card, Game,
                             Deck, dealer_should_hit, hand_value, is_blackjack,
                             load_save, save_data, recommend_move)
+from blackjack.ui_text import hand_total_label, status_message
 
 
 def hand(*ranks):
@@ -219,6 +220,18 @@ class StrategyTests(unittest.TestCase):
             with self.subTest(player=player, dealer=dealer):
                 self.assertEqual(recommend_move(hand(*player), hand(dealer)[0],
                                  can_double, can_split), expected)
+
+
+class UiTextTests(unittest.TestCase):
+    def test_hand_total_labels_soft_and_bust(self):
+        self.assertEqual(hand_total_label(hand("A", "6")), "17 · Soft 17")
+        self.assertEqual(hand_total_label(hand("K", "Q", "5")), "25 · BUST")
+
+    def test_status_prompts_and_outcomes(self):
+        self.assertIn("Choose your bet", status_message(BETTING))
+        self.assertIn("Your turn", status_message(PLAYER_TURN))
+        self.assertEqual(status_message("dealer"), "Dealer is playing...")
+        self.assertIn("win 20", status_message(ROUND_OVER, 20, "You win!"))
 
 
 if __name__ == "__main__":
