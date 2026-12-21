@@ -4,6 +4,7 @@ import tkinter as tk
 from pathlib import Path
 from typing import Any, Callable, List, Optional, Tuple
 from tkinter import messagebox
+from .tooltip import CanvasItemTooltip, Tooltip
 
 from .game import (DEALER_TURN, PLAYER_TURN, ROUND_OVER, Card, Game,
                    hand_value, load_save, recommend_move, save_data)
@@ -30,6 +31,20 @@ ANIM_FRAMES = 18
 ANIM_MS = 16
 DEALER_DELAY_MS = 450
 MIN_WIDTH, MIN_HEIGHT = 900, 650
+TOOLTIP_TEXTS = {
+    "deal": "Start a new round with your current bet.",
+    "hit": "Take one more card. Go over 21 and you bust.",
+    "stand": "Keep your hand and let the dealer play.",
+    "double": "Double your current bet, take exactly one card, then the dealer plays. Disabled when it is not your first decision or your balance is too low.",
+    "split": "Split a matching pair into two hands. You must add a second equal bet; disabled without a pair or enough balance.",
+    "chip": "Add {amount} to your bet.",
+    "clear": "Remove your current bet before dealing.",
+    "balance": "Your available money. Wins and losses update this amount.",
+    "bet": "The amount wagered on the next round.",
+    "hint": "Show a basic-strategy suggestion for your hand.",
+    "dealer": "The dealer's hidden card is revealed after you stand.",
+    "total": "Your hand total. Aces can count as 1 or 11.",
+}
 
 RULES_TEXT = (
     "Goal\nGet closer to 21 than the dealer without going over.\n\n"
@@ -70,8 +85,14 @@ class BlackjackApp:
             font=("Segoe UI", 14, "bold"), text=f"Balance  {balance}")
         self.bet_text = self.balance_canvas.create_text(41, 42, anchor="w", fill=GOLD,
             font=("Segoe UI", 9), text="Bet  0")
+        self.tooltips: List[Tooltip] = [
+            Tooltip(self.balance_canvas, TOOLTIP_TEXTS["balance"]),
+        ]
+        self.tooltips.append(Tooltip(self.balance_canvas, TOOLTIP_TEXTS["bet"]))
         for label, command in (("Rules", self.show_rules), ("Stats", self.show_stats), ("Hint", self.show_hint)):
-            self._make_button(top, label, command, width=80, primary=False).pack(side="right", padx=4)
+            button = self._make_button(top, label, command, width=80, primary=False)
+            button.pack(side="right", padx=4)
+            if label == "Hint": self.tooltips.append(Tooltip(button, TOOLTIP_TEXTS["hint"]))
 
         self.table = tk.Canvas(shell, bg=TABLE, highlightthickness=0)
         self.table.pack(fill="both", expand=True)
@@ -90,8 +111,11 @@ class BlackjackApp:
             chip.pack(side="left", padx=3)
             self.draw_chip(chip, 24, 24, 20, str(value))
             chip.bind("<Button-1>", lambda _event, amount=value: self.add_bet(amount))
+            self.tooltips.append(Tooltip(chip, TOOLTIP_TEXTS["chip"].format(amount=value)))
             self.chip_buttons.append(chip)
-        self._make_button(bar, "Clear Bet  [C]", self.clear_bet, primary=False).pack(side="left", padx=(10, 18))
+        clear_button = self._make_button(bar, "Clear Bet  [C]", self.clear_bet, primary=False)
+        clear_button.pack(side="left", padx=(10, 18))
+        self.tooltips.append(Tooltip(clear_button, TOOLTIP_TEXTS["clear"]))
         self.deal_btn = self._make_button(bar, "Deal  [↵]", self.deal, primary=True)
         self.hit_btn = self._make_button(bar, "Hit  [H]", self.hit, primary=False)
         self.stand_btn = self._make_button(bar, "Stand  [S]", self.stand, primary=False)
@@ -99,6 +123,16 @@ class BlackjackApp:
         self.split_btn = self._make_button(bar, "Split", self.split, primary=False)
         for button in (self.deal_btn, self.hit_btn, self.stand_btn, self.double_btn, self.split_btn):
             button.pack(side="left", padx=3)
+        for button, key in ((self.deal_btn, "deal"), (self.hit_btn, "hit"),
+                            (self.stand_btn, "stand"), (self.double_btn, "double"),
+                            (self.split_btn, "split")):
+            wrapper = tk.Frame(bar, bg="#081f19")
+            # The frame's hover target remains available while its button is disabled.
+            button.pack_forget()
+            button.pack(in_=wrapper, side="left")
+            wrapper.pack_forget()
+            self.tooltips.append(Tooltip(wrapper, TOOLTIP_TEXTS[key]))
+            button._tooltip_wrapper = wrapper
 
         for key, action in (("h", self.hit), ("s", self.stand), ("d", self.double_down),
                             ("p", self.split), ("c", self.clear_bet), ("Return", self.deal),
@@ -252,6 +286,16 @@ class BlackjackApp:
         for button, wanted in actions.items():
             button._wanted = wanted  # type: ignore[attr-defined]
         self._set_buttons_enabled(available)
+        for button in (self.deal_btn, self.hit_btn, self.stand_btn, self.double_btn, self.split_btn):
+            wrapper = button._tooltip_wrapper
+            if not wrapper.winfo_manager():
+                wrapper.pack(side="left", padx=3)
+            reason = ("Place a bet first" if button is self.deal_btn and self.bet_var.get() <= 0
+                      else "Not your turn" if button is not self.deal_btn and game.phase != PLAYER_TURN
+                      else "Need a matching pair and enough balance" if button is self.split_btn
+                      else "Needs two cards and enough balance" if button is self.double_btn else "")
+            # Include phase-specific disabled guidance without changing normal hints.
+            wrapper._disabled_reason = reason
         for chip in self.chip_buttons:
             chip.configure(state="normal" if game.phase not in (PLAYER_TURN, DEALER_TURN) and available else "disabled")
 
