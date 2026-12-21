@@ -24,6 +24,12 @@ BUTTON_HOVER = "#f0ce7c"
 BUTTON_TEXT = "#17241f"
 BUTTON_ALT = "#1b7052"
 BUTTON_ALT_HOVER = "#258866"
+HIT_BLUE = "#2868a5"
+HIT_BLUE_HOVER = "#397fbe"
+STAND_ORANGE = "#b96424"
+STAND_ORANGE_HOVER = "#d07a38"
+ACTION_PURPLE = "#70489a"
+ACTION_PURPLE_HOVER = "#8962b3"
 DISABLED = "#52625c"
 SHADOW = "#061b16"
 BACK_BLUE = "#244d82"
@@ -108,7 +114,7 @@ class BlackjackApp:
 
         bar = tk.Frame(shell, bg="#081f19", padx=12, pady=10)
         bar.pack(fill="x")
-        tk.Label(bar, text="BET", bg="#081f19", fg=GOLD, font=("Segoe UI", 9, "bold")).pack(side="left", padx=(2, 8))
+        tk.Label(bar, text="BET", bg="#081f19", fg=GOLD, font=("Segoe UI", 12, "bold")).pack(side="left", padx=(2, 8))
         self.chip_buttons: List[tk.Canvas] = []
         for value in (5, 10, 25, 100):
             chip = tk.Canvas(bar, width=48, height=48, bg="#081f19", highlightthickness=0, cursor="hand2")
@@ -149,11 +155,20 @@ class BlackjackApp:
     def _make_button(self, parent: tk.Widget, label: str, command: Callable[[], None],
                      width: int = 104, primary: bool = False) -> tk.Button:
         """Create a flat button with hover and disabled colours."""
-        base, hover = (BUTTON, BUTTON_HOVER) if primary else (BUTTON_ALT, BUTTON_ALT_HOVER)
+        if primary or "Deal" in label:
+            base, hover, foreground = "#25804f", "#35a366", CARD_WHITE
+        elif "Hit" in label:
+            base, hover, foreground = HIT_BLUE, HIT_BLUE_HOVER, CARD_WHITE
+        elif "Stand" in label:
+            base, hover, foreground = STAND_ORANGE, STAND_ORANGE_HOVER, CARD_WHITE
+        elif "Double" in label or "Split" in label:
+            base, hover, foreground = ACTION_PURPLE, ACTION_PURPLE_HOVER, CARD_WHITE
+        else:
+            base, hover, foreground = BUTTON_ALT, BUTTON_ALT_HOVER, CARD_WHITE
         button = tk.Button(parent, text=label, command=command, width=max(8, width // 10),
-            bg=base, fg=BUTTON_TEXT if primary else CARD_WHITE, activebackground=hover,
+            bg=base, fg=foreground, activebackground=hover,
             activeforeground=BUTTON_TEXT, disabledforeground="#a4afaa", relief="flat",
-            bd=0, padx=8, pady=9, font=("Segoe UI", 9, "bold"), cursor="hand2")
+            bd=0, padx=10, pady=10, font=("Segoe UI", 11, "bold"), cursor="hand2")
         button._base = base  # type: ignore[attr-defined]
         button._hover = hover  # type: ignore[attr-defined]
         button.bind("<Enter>", lambda _e: button.config(bg=hover) if button["state"] == "normal" else None)
