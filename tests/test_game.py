@@ -75,5 +75,52 @@ class GameFlowTests(unittest.TestCase):
         self.assertEqual(g.balance, 90)
 
 
+class DoubleDownTests(unittest.TestCase):
+    def setup_play(self, player, dealer, balance=100, bet=10, draw="2"):
+        g = Game(balance=balance, rng=random.Random(1))
+        g.phase = PLAYER_TURN
+        g.player, g.dealer, g.bet = hand(*player), hand(*dealer), bet
+        g.deck.cards.append(Card(draw, "♠"))
+        return g
+
+    def test_double_down_allowed_and_deals_one_then_dealer_plays(self):
+        g = self.setup_play(("10", "5"), ("10", "7"))
+        before = len(g.deck.cards)
+        self.assertTrue(g.can_double_down)
+        g.double_down()
+        self.assertEqual(g.bet, 20)
+        self.assertEqual(len(g.player), 3)
+        self.assertEqual(len(g.deck.cards), before - 1)
+        self.assertEqual(g.phase, "dealer")
+        g.play_dealer()
+        self.assertEqual(g.phase, ROUND_OVER)
+
+    def test_disallowed_after_hit_or_with_insufficient_balance(self):
+        g = self.setup_play(("10", "5", "2"), ("10", "7"))
+        self.assertFalse(g.can_double_down)
+        with self.assertRaises(ValueError):
+            g.double_down()
+        g = self.setup_play(("10", "5"), ("10", "7"), balance=19)
+        self.assertFalse(g.can_double_down)
+        with self.assertRaises(ValueError):
+            g.double_down()
+
+    def test_bust_after_doubling_loses_doubled_bet(self):
+        g = self.setup_play(("10", "9"), ("10", "7"), draw="5")
+        g.double_down()
+        self.assertEqual(g.balance, 80)
+        self.assertEqual(g.phase, ROUND_OVER)
+
+    def test_win_and_loss_use_doubled_bet(self):
+        win = self.setup_play(("10", "5"), ("10", "7"), draw="6")
+        win.double_down()
+        win.play_dealer()
+        self.assertEqual(win.balance, 120)
+        loss = self.setup_play(("8", "3"), ("10", "10"), draw="6")
+        loss.double_down()
+        loss.play_dealer()
+        self.assertEqual(loss.balance, 80)
+
+
 if __name__ == "__main__":
     unittest.main()

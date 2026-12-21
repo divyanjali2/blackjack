@@ -68,7 +68,9 @@ class BlackjackApp:
                                  command=self.hit)
         self.stand_btn = tk.Button(controls, text="Stand", width=8,
                                    command=self.stand)
-        for b in (self.deal_btn, self.hit_btn, self.stand_btn):
+        self.double_btn = tk.Button(controls, text="Double", width=8,
+                                    command=self.double_down)
+        for b in (self.deal_btn, self.hit_btn, self.stand_btn, self.double_btn):
             b.pack(side="left", padx=4)
 
         self.refresh()
@@ -100,6 +102,11 @@ class BlackjackApp:
         self.refresh()
         self._maybe_run_dealer()
 
+    def double_down(self):
+        self.game.double_down()
+        self.refresh()
+        self._maybe_run_dealer()
+
     def _maybe_run_dealer(self):
         if self.game.phase == DEALER_TURN:
             self.root.after(DEALER_DELAY_MS, self._dealer_tick)
@@ -122,6 +129,7 @@ class BlackjackApp:
         in_play = g.phase == PLAYER_TURN
         self.hit_btn.config(state="normal" if in_play else "disabled")
         self.stand_btn.config(state="normal" if in_play else "disabled")
+        self.double_btn.config(state="normal" if g.can_double_down else "disabled")
         can_deal = g.phase in (BETTING, ROUND_OVER)
         self.deal_btn.config(state="normal" if can_deal else "disabled",
                              text="New game" if g.game_over else "Deal")

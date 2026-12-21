@@ -108,6 +108,26 @@ class Game:
         self.phase = DEALER_TURN
         self.message = "Dealer's turn..."
 
+    @property
+    def can_double_down(self):
+        """Whether the player can double on their first decision."""
+        return (self.phase == PLAYER_TURN and len(self.player) == 2
+                and self.balance >= 2 * self.bet)
+
+    def double_down(self):
+        """Double the wager, draw one card, and pass play to the dealer."""
+        self._require(PLAYER_TURN)
+        if len(self.player) != 2:
+            raise ValueError("Double down is only allowed on the first decision.")
+        if self.balance < 2 * self.bet:
+            raise ValueError("Insufficient balance to double the bet.")
+        self.bet *= 2
+        self.player.append(self.deck.draw())
+        if hand_value(self.player) > 21:
+            self._settle()
+        else:
+            self.stand()
+
     def dealer_step(self):
         """Dealer draws one card if needed. Returns True if a card was drawn."""
         self._require(DEALER_TURN)
