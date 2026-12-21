@@ -70,7 +70,10 @@ class BlackjackApp:
                                    command=self.stand)
         self.double_btn = tk.Button(controls, text="Double", width=8,
                                     command=self.double_down)
-        for b in (self.deal_btn, self.hit_btn, self.stand_btn, self.double_btn):
+        self.split_btn = tk.Button(controls, text="Split", width=8,
+                                   command=self.split)
+        for b in (self.deal_btn, self.hit_btn, self.stand_btn, self.double_btn,
+                  self.split_btn):
             b.pack(side="left", padx=4)
 
         self.refresh()
@@ -107,6 +110,10 @@ class BlackjackApp:
         self.refresh()
         self._maybe_run_dealer()
 
+    def split(self):
+        self.game.split()
+        self.refresh()
+
     def _maybe_run_dealer(self):
         if self.game.phase == DEALER_TURN:
             self.root.after(DEALER_DELAY_MS, self._dealer_tick)
@@ -130,6 +137,7 @@ class BlackjackApp:
         self.hit_btn.config(state="normal" if in_play else "disabled")
         self.stand_btn.config(state="normal" if in_play else "disabled")
         self.double_btn.config(state="normal" if g.can_double_down else "disabled")
+        self.split_btn.config(state="normal" if g.can_split else "disabled")
         can_deal = g.phase in (BETTING, ROUND_OVER)
         self.deal_btn.config(state="normal" if can_deal else "disabled",
                              text="New game" if g.game_over else "Deal")
@@ -148,11 +156,14 @@ class BlackjackApp:
             self._draw_card(10 + i * (CARD_W + 10), 32, card,
                             face_down=(hide_hole and i == 1))
 
-        c.create_text(10, 166, anchor="nw", fill="white",
-                      font=("Helvetica", 12, "bold"),
-                      text=self._label("You", g.player, False))
-        for i, card in enumerate(g.player):
-            self._draw_card(10 + i * (CARD_W + 10), 190, card)
+        for hidx, hand in enumerate(g.hands):
+            xbase = 10 + hidx * 280
+            active = len(g.hands) > 1 and g.phase == PLAYER_TURN and hidx == g.active_hand
+            c.create_text(xbase, 166, anchor="nw", fill="#ffe066" if active else "white",
+                          font=("Helvetica", 12, "bold"),
+                          text=self._label(f"Hand {hidx + 1}" if len(g.hands) > 1 else "You", hand, False))
+            for i, card in enumerate(hand):
+                self._draw_card(xbase + i * (CARD_W + 10), 190, card)
 
     @staticmethod
     def _label(name, hand, hide_hole):

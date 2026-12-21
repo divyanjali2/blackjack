@@ -122,5 +122,49 @@ class DoubleDownTests(unittest.TestCase):
         self.assertEqual(loss.balance, 80)
 
 
+class SplitTests(unittest.TestCase):
+    def setup_pair(self, rank="8", balance=100, dealer=("10", "7")):
+        g = Game(balance=balance, rng=random.Random(3))
+        g.phase = PLAYER_TURN
+        g.player = hand(rank, rank)
+        g.dealer = hand(*dealer)
+        g.bet = 10
+        g.deck.cards.extend([Card("3", "♠"), Card("K", "♠")])
+        return g
+
+    def test_split_plays_both_hands_then_dealer_once_and_settles_separately(self):
+        g = self.setup_pair()
+        self.assertTrue(g.can_split)
+        g.split()
+        self.assertEqual([len(h) for h in g.hands], [2, 2])
+        self.assertEqual(g.bets, [10, 10])
+        g.stand()
+        self.assertEqual(g.active_hand, 1)
+        g.stand()
+        self.assertEqual(g.phase, "dealer")
+        g.play_dealer()
+        self.assertEqual(g.phase, ROUND_OVER)
+        self.assertEqual(g.balance, 100)  # first hand loses, second wins
+
+    def test_rejects_nonpair_and_insufficient_balance(self):
+        g = self.setup_pair(balance=19)
+        self.assertFalse(g.can_split)
+        with self.assertRaises(ValueError):
+            g.split()
+        g = self.setup_pair()
+        g.player = hand("8", "9")
+        self.assertFalse(g.can_split)
+
+    def test_split_aces_receive_one_card_each_and_21_pays_even_money(self):
+        g = self.setup_pair("A", dealer=("10", "7"))
+        g.deck.cards.extend([Card("K", "♠"), Card("Q", "♠")])
+        g.split()
+        self.assertEqual([len(h) for h in g.hands], [2, 2])
+        self.assertEqual(g.active_hand, 1)
+        self.assertEqual(g.phase, "dealer")
+        g.play_dealer()
+        self.assertEqual(g.balance, 120)
+
+
 if __name__ == "__main__":
     unittest.main()

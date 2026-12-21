@@ -70,6 +70,10 @@ class Game:
         self.balance = balance
         self.deck = Deck(rng)
         self.player = []
+        self.hands = [self.player]
+        self.bets = [0]
+        self.active_hand = 0
+        self.split_aces = False
         self.dealer = []
         self.bet = 0
         self.phase = BETTING
@@ -89,6 +93,10 @@ class Game:
             raise ValueError(f"Bet must be between 1 and {self.balance}.")
         self.bet = bet
         self.player = [self.deck.draw(), self.deck.draw()]
+        self.hands = [self.player]
+        self.bets = [bet]
+        self.active_hand = 0
+        self.split_aces = False
         self.dealer = [self.deck.draw(), self.deck.draw()]
         self.phase = PLAYER_TURN
         self.message = "Hit or stand?"
@@ -97,16 +105,49 @@ class Game:
 
     def hit(self):
         self._require(PLAYER_TURN)
-        self.player.append(self.deck.draw())
-        if hand_value(self.player) > 21:
+        current = self.hands[self.active_hand]
+        current.append(self.deck.draw())
+        if hand_value(current) > 21 and len(self.hands) == 1:
             self._settle()
-        elif hand_value(self.player) == 21:
-            self.stand()
+        elif hand_value(current) > 21 or hand_value(current) == 21 or self.split_aces:
+            self._finish_hand()
 
     def stand(self):
         self._require(PLAYER_TURN)
-        self.phase = DEALER_TURN
-        self.message = "Dealer's turn..."
+        self._finish_hand()
+
+    @property
+    def can_split(self):
+        return (self.phase == PLAYER_TURN and len(self.hands) == 1
+                and len(self.player) == 2 and self.player[0].rank == self.player[1].rank
+                and self.balance >= 2 * self.bet)
+
+    def split(self):
+        self._require(PLAYER_TURN)
+        if not self.can_split:
+            raise ValueError("Split requires a matching pair and enough balance.")
+        first, second = self.player
+        self.hands = [[first, self.deck.draw()], [second, self.deck.draw()]]
+        self.player = self.hands[0]
+        self.bets = [self.bet, self.bet]
+        self.active_hand = 0
+        self.split_aces = first.rank == "A"
+        self.message = "Playing hand 1 of 2."
+        if self.split_aces:
+            self._finish_hand()
+            self._finish_hand()
+
+    def _finish_hand(self):
+        if hand_value(self.player) > 21 and len(self.hands) == 1:
+            self._settle()
+            return
+        if self.active_hand + 1 < len(self.hands):
+            self.active_hand += 1
+            self.player = self.hands[self.active_hand]
+            self.message = "Playing hand 2 of 2."
+        else:
+            self.phase = DEALER_TURN
+            self.message = "Dealer's turn..."
 
     @property
     def can_double_down(self):
@@ -146,26 +187,38 @@ class Game:
             raise ValueError(f"Not allowed during '{self.phase}' phase.")
 
     def _settle(self):
-        p, d = hand_value(self.player), hand_value(self.dealer)
-        if is_blackjack(self.player) and is_blackjack(self.dealer):
-            self.message = "Both have Blackjack. Push."
-        elif is_blackjack(self.player):
-            self.balance += int(self.bet * 1.5)
-            self.message = "Blackjack! You win 1.5x."
-        elif is_blackjack(self.dealer):
-            self.balance -= self.bet
-            self.message = "Dealer has Blackjack. You lose."
-        elif p > 21:
-            self.balance -= self.bet
-            self.message = "Bust! You lose."
-        elif d > 21 or p > d:
-            self.balance += self.bet
-            self.message = "You win!"
-        elif p < d:
-            self.balance -= self.bet
-            self.message = "Dealer wins."
-        else:
-            self.message = "Push (tie)."
+        if len(self.hands) > 1:
+            for cards, wager in zip(self.hands, self.bets):
+                self._settle_hand(cards, wager)
+            self.phase = ROUND_OVER
+            return
+        self._settle_hand(self.player, self.bet)
         self.phase = ROUND_OVER
         if self.balance <= 0:
             self.message += " You're out of money!"
+
+    def _settle_hand(self, player, wager):
+        p, d = hand_value(player), hand_value(self.dealer)
+        if p > 21:
+            self.balance -= wager
+            self.message = "Bust! You lose."
+            return
+        if len(self.hands) == 1 and is_blackjack(player) and is_blackjack(self.dealer):
+            self.message = "Both have Blackjack. Push."
+        elif len(self.hands) == 1 and is_blackjack(player):
+            self.balance += int(wager * 1.5)
+            self.message = "Blackjack! You win 1.5x."
+        elif is_blackjack(self.dealer):
+            self.balance -= wager
+            self.message = "Dealer has Blackjack. You lose."
+        elif p > 21:
+            self.balance -= wager
+            self.message = "Bust! You lose."
+        elif d > 21 or p > d:
+            self.balance += wager
+            self.message = "You win!"
+        elif p < d:
+            self.balance -= wager
+            self.message = "Dealer wins."
+        else:
+            self.message = "Push (tie)."
