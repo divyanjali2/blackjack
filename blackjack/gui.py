@@ -224,10 +224,11 @@ class BlackjackApp:
         if self.game.phase not in ("betting", ROUND_OVER) or self.animating:
             return
         new_bet = clamp_bet(self.bet_var.get(), amount, self.game.balance)
-        if new_bet == self.bet_var.get() and amount > 0:
-            self.message_var.set(f"Bet can't exceed your balance ({self.game.balance})")
+        capped = new_bet == self.bet_var.get() and amount > 0
         self.bet_var.set(new_bet)
         self.refresh()
+        if capped:
+            self.message_var.set(f"Bet can't exceed your balance ({self.game.balance})")
 
     def clear_bet(self) -> None:
         """Clear the uncommitted wager."""
@@ -307,6 +308,8 @@ class BlackjackApp:
     def refresh(self) -> None:
         """Refresh balance, labels, table art, and available controls."""
         game = self.game
+        if game.phase not in (PLAYER_TURN, DEALER_TURN) and self.bet_var.get() > game.balance:
+            self.bet_var.set(max(0, game.balance))
         save_data(str(self.save_path), game.balance, game.stats)
         self.balance_canvas.itemconfigure(self.balance_text, text=f"Balance  {self._balance_value}")
         self.balance_canvas.itemconfigure(self.bet_text, text=f"Bet  {self.bet_var.get()}")
