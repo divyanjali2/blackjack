@@ -1,5 +1,6 @@
 """Modern Tkinter interface for the Blackjack game."""
 import math
+import ctypes
 import tkinter as tk
 from pathlib import Path
 from typing import Any, Callable, List, Optional, Tuple
@@ -76,7 +77,10 @@ class BlackjackApp:
         self._balance_value = balance
         self._last_game_balance = balance
         self._balance_job: Optional[str] = None
+        self._saved_round_snapshot: Optional[Tuple[int, int, int, int, int]] = None
+        self._flip_width: Optional[int] = None
         root.title("Blackjack · The Green Table")
+        root.protocol("WM_DELETE_WINDOW", self._on_close)
         root.configure(bg=TABLE)
         root.minsize(MIN_WIDTH, MIN_HEIGHT)
         root.geometry(f"{MIN_WIDTH}x{MIN_HEIGHT}+{(root.winfo_screenwidth()-MIN_WIDTH)//2}+{(root.winfo_screenheight()-MIN_HEIGHT)//2}")
@@ -310,7 +314,12 @@ class BlackjackApp:
         game = self.game
         if game.phase not in (PLAYER_TURN, DEALER_TURN) and self.bet_var.get() > game.balance:
             self.bet_var.set(max(0, game.balance))
-        save_data(str(self.save_path), game.balance, game.stats)
+        if game.phase == ROUND_OVER:
+            snapshot = (game.balance, game.stats["hands_played"], game.stats["wins"],
+                        game.stats["losses"], game.stats["pushes"])
+            if snapshot != self._saved_round_snapshot:
+                save_data(str(self.save_path), game.balance, game.stats)
+                self._saved_round_snapshot = snapshot
         self.balance_canvas.itemconfigure(self.balance_text, text=f"Balance  {self._balance_value}")
         self.balance_canvas.itemconfigure(self.bet_text, text=f"Bet  {self.bet_var.get()}")
         change = game.balance - self._last_game_balance
@@ -386,7 +395,11 @@ class BlackjackApp:
         origin = center_x - (CARD_W + step * max(0, count - 1)) // 2
         for index, card in enumerate(cards):
             x = origin + step * index
-            self.draw_card(x, y, card, face_down=hide_hole and index == 1)
+            width = CARD_W
+            if cards is self.game.dealer and index == 1 and self._flip_width is not None:
+                width = self._flip_width
+                x += (CARD_W - width) // 2
+            self.draw_card(x, y, card, face_down=hide_hole and index == 1, width=width)
 
     def draw_badge(self, canvas: tk.Canvas, x: int, y: int, label: str,
                    total: Optional[int], active: bool = False) -> None:
@@ -461,12 +474,29 @@ class BlackjackApp:
     def _flip_frame(self, frame: int) -> None:
         """Animate hole card shrink and expand phases."""
         if frame >= 10:
+            self._flip_width = None
             self.refresh()
             self._set_buttons_enabled(True)
             return
-        width = max(2, CARD_W * (1 - abs(5 - frame) / 5))
-        self.refresh()
+        self._flip_width = max(2, round(CARD_W * (1 - abs(5 - frame) / 5)))
+        self._draw_table()
         self.root.after(18, self._flip_frame, frame + 1)
+
+    def _on_table_configure(self, _event: tk.Event) -> None:
+        """Debounce canvas-only redraws during window resizing."""
+        if self._resize_job is not None:
+            self.root.after_cancel(self._resize_job)
+        self._resize_job = self.root.after(80, self._redraw_table)
+
+    def _redraw_table(self) -> None:
+        """Redraw table art after a resize without refreshing game state."""
+        self._resize_job = None
+        self._draw_table()
+
+    def _on_close(self) -> None:
+        """Save balance and statistics before closing the window."""
+        save_data(str(self.save_path), self.game.balance, self.game.stats)
+        self.root.destroy()
 
     def _animate_balance(self, target: int) -> None:
         """Count the displayed balance smoothly to its latest value."""
@@ -497,6 +527,10 @@ class BlackjackApp:
 
 def run() -> None:
     """Launch the Blackjack desktop application."""
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+    except (AttributeError, OSError):
+        pass
     root = tk.Tk()
     BlackjackApp(root)
     root.mainloop()
