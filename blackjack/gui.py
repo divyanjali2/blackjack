@@ -9,6 +9,25 @@ TABLE = "#0b6e4f"
 CARD_W, CARD_H = 76, 108
 DEALER_DELAY_MS = 700
 
+RULES_TEXT = (
+    "Goal\n"
+    "Get a hand closer to 21 than the dealer without going over.\n\n"
+    "Card values\n"
+    "- Number cards: face value\n"
+    "- J, Q, and K: 10\n"
+    "- Ace: 11, or 1 if 11 would make the hand bust\n\n"
+    "Play\n"
+    "- Hit takes another card.\n"
+    "- Stand keeps your current hand.\n"
+    "- Going over 21 is a bust and loses the bet.\n"
+    "- The dealer hits on 16 or less and stands on 17 or more.\n\n"
+    "Winning\n"
+    "- A natural Blackjack (21 with two cards) pays 1.5x.\n"
+    "- Beat the dealer to win an amount equal to your bet.\n"
+    "- A tie is a push: your bet is returned.\n"
+    "- If the dealer busts, you win unless you already busted."
+)
+
 
 class BlackjackApp:
     def __init__(self, root):
@@ -26,6 +45,9 @@ class BlackjackApp:
         top.pack(fill="x", padx=16, pady=(12, 0))
         tk.Label(top, textvariable=self.balance_var, bg=TABLE, fg="white",
                  font=("Helvetica", 14, "bold")).pack(side="left")
+        tk.Button(top, text="Rules", width=8, command=self.show_rules).pack(
+            side="right"
+        )
 
         self.canvas = tk.Canvas(root, width=560, height=330, bg=TABLE,
                                 highlightthickness=0)
@@ -50,6 +72,9 @@ class BlackjackApp:
             b.pack(side="left", padx=4)
 
         self.refresh()
+
+    def show_rules(self):
+        messagebox.showinfo("Blackjack Rules", RULES_TEXT)
 
     # ----- actions -----
     def deal(self):

@@ -4,6 +4,7 @@ A desktop Blackjack game in Python with a Tkinter UI. Play against a dealer AI, 
 
 ## Features
 - Full Blackjack rules: Aces as 1 or 11, Blackjack pays 1.5x, dealer hits until 17
+- In-game Rules button with a quick guide to card values and payouts
 - Betting system with a starting balance of 100
 - Animated dealer turn and hidden hole card
 - Game logic separated from the UI, with unit tests
