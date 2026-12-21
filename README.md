@@ -39,3 +39,11 @@ python -m unittest discover tests
 ## Screenshot
 
 Screenshot: _placeholder_
+
+## UI
+
+Use the chip buttons to add 5, 10, 25, or 100 to your bet, then select **Deal**. **Clear Bet** resets the uncommitted wager. During play, use **Hit**, **Stand**, **Double**, or **Split** when enabled. **Hint**, **Stats**, and **Rules** are available in the top bar.
+
+Keyboard shortcuts: **H** hit, **S** stand, **Enter** or **Space** deal, and **C** clear the bet.
+
+Screenshot: _placeholder_
