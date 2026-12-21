@@ -47,3 +47,7 @@ Use the chip buttons to add 5, 10, 25, or 100 to your bet, then select **Deal**.
 Keyboard shortcuts: **H** hit, **S** stand, **Enter** or **Space** deal, and **C** clear the bet.
 
 Screenshot: _placeholder_
+
+## How to play
+
+On first launch, follow the welcome guide or press **?** or **F1** to reopen it. Choose a wager with the chips and press **Deal**. Your goal is to get closer to 21 than the dealer without busting. **Hit** takes a card, **Stand** holds, **Double** doubles the wager for one card, and **Split** separates a matching pair into two hands. Blackjack pays 3:2, a normal win pays 1:1, a push returns the bet, and the dealer hits until 17.

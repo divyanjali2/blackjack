@@ -6,6 +6,7 @@ from typing import Any, Callable, List, Optional, Tuple
 from tkinter import messagebox
 from .tooltip import CanvasItemTooltip, Tooltip
 from .ui_text import hand_total_label, status_message
+from .guide import WelcomeGuide
 
 from .game import (DEALER_TURN, PLAYER_TURN, ROUND_OVER, Card, Game,
                    hand_value, load_save, recommend_move, save_data)
@@ -61,6 +62,8 @@ class BlackjackApp:
         """Initialize the game, theme, controls, and event bindings."""
         self.root = root
         self.save_path = Path(__file__).resolve().parent.parent / "stats.json"
+        self.settings_path = Path(__file__).resolve().parent.parent / "settings.json"
+        self.guide = WelcomeGuide(root, self.settings_path, {"bg": TABLE, "fg": CARD_WHITE, "accent": GOLD})
         balance, stats = load_save(str(self.save_path))
         self.game = Game(balance=balance, stats=stats)
         self.animating = False
@@ -90,7 +93,7 @@ class BlackjackApp:
             Tooltip(self.balance_canvas, TOOLTIP_TEXTS["balance"]),
         ]
         self.tooltips.append(Tooltip(self.balance_canvas, TOOLTIP_TEXTS["bet"]))
-        for label, command in (("Rules", self.show_rules), ("Stats", self.show_stats), ("Hint", self.show_hint)):
+        for label, command in (("?", self.show_guide), ("Stats", self.show_stats), ("Hint", self.show_hint)):
             button = self._make_button(top, label, command, width=80, primary=False)
             button.pack(side="right", padx=4)
             if label == "Hint": self.tooltips.append(Tooltip(button, TOOLTIP_TEXTS["hint"]))
@@ -137,9 +140,11 @@ class BlackjackApp:
 
         for key, action in (("h", self.hit), ("s", self.stand), ("d", self.double_down),
                             ("p", self.split), ("c", self.clear_bet), ("Return", self.deal),
-                            ("space", self.deal)):
+                            ("space", self.deal), ("F1", self.show_guide)):
             root.bind_all(f"<KeyPress-{key}>", lambda _event, fn=action: self._shortcut(fn))
         self.refresh()
+        if self.guide.should_show_first_run():
+            root.after_idle(self.guide.open)
 
     def _make_button(self, parent: tk.Widget, label: str, command: Callable[[], None],
                      width: int = 104, primary: bool = False) -> tk.Button:
@@ -157,7 +162,11 @@ class BlackjackApp:
 
     def show_rules(self) -> None:
         """Show the rules dialog."""
-        messagebox.showinfo("Blackjack Rules", RULES_TEXT)
+        self.guide.open(start_at_rules=True)
+
+    def show_guide(self) -> None:
+        """Open the how-to-play guide."""
+        self.guide.open()
 
     def show_stats(self) -> None:
         """Show the saved statistics dialog."""
