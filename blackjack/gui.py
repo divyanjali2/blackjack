@@ -2,6 +2,7 @@
 import tkinter as tk
 from tkinter import messagebox
 from pathlib import Path
+from typing import Any
 
 from .game import (BETTING, DEALER_TURN, PLAYER_TURN, ROUND_OVER, Game,
                    hand_value, load_save, save_data, recommend_move)
@@ -31,7 +32,9 @@ RULES_TEXT = (
 
 
 class BlackjackApp:
-    def __init__(self, root):
+    """Tkinter interface for playing Blackjack."""
+    def __init__(self, root: tk.Tk) -> None:
+        """Build the game window and connect it to game state."""
         self.root = root
         self.save_path = Path(__file__).resolve().parent.parent / "stats.json"
         balance, stats = load_save(self.save_path)
@@ -100,17 +103,20 @@ class BlackjackApp:
 
         self.refresh()
 
-    def show_rules(self):
+    def show_rules(self) -> None:
+        """Show the built-in rules."""
         messagebox.showinfo("Blackjack Rules", RULES_TEXT)
 
-    def show_stats(self):
+    def show_stats(self) -> None:
+        """Show saved game statistics."""
         stats = self.game.stats
         messagebox.showinfo("Blackjack Stats", "\n".join((
             f"Hands played: {stats['hands_played']}", f"Wins: {stats['wins']}",
             f"Losses: {stats['losses']}", f"Pushes: {stats['pushes']}",
             f"Biggest win: {stats['biggest_win']}")))
 
-    def show_hint(self):
+    def show_hint(self) -> None:
+        """Display the recommended move during the player's turn."""
         g = self.game
         if g.phase != PLAYER_TURN:
             self.status_var.set("Hint is available during your turn.")
@@ -119,14 +125,14 @@ class BlackjackApp:
         self.status_var.set(f"Hint: {suggestion.capitalize()}")
 
     @staticmethod
-    def _shortcut(action):
+    def _shortcut(action: Any) -> None:
         try:
             action()
         except ValueError:
             pass
 
     # ----- actions -----
-    def deal(self):
+    def deal(self) -> None:
         if self.game.game_over:
             self.game.reset()
             self.refresh()
@@ -139,30 +145,30 @@ class BlackjackApp:
         self.refresh()
         self._maybe_run_dealer()
 
-    def hit(self):
+    def hit(self) -> None:
         self.game.hit()
         self.refresh()
         self._maybe_run_dealer()
 
-    def stand(self):
+    def stand(self) -> None:
         self.game.stand()
         self.refresh()
         self._maybe_run_dealer()
 
-    def double_down(self):
+    def double_down(self) -> None:
         self.game.double_down()
         self.refresh()
         self._maybe_run_dealer()
 
-    def split(self):
+    def split(self) -> None:
         self.game.split()
         self.refresh()
 
-    def _maybe_run_dealer(self):
+    def _maybe_run_dealer(self) -> None:
         if self.game.phase == DEALER_TURN:
             self.root.after(DEALER_DELAY_MS, self._dealer_tick)
 
-    def _dealer_tick(self):
+    def _dealer_tick(self) -> None:
         if self.game.phase != DEALER_TURN:
             return
         drew = self.game.dealer_step()
@@ -171,7 +177,7 @@ class BlackjackApp:
             self.root.after(DEALER_DELAY_MS, self._dealer_tick)
 
     # ----- drawing -----
-    def refresh(self):
+    def refresh(self) -> None:
         g = self.game
         save_data(self.save_path, g.balance, g.stats)
         self.balance_var.set(f"Balance: {g.balance}")
@@ -188,7 +194,7 @@ class BlackjackApp:
                              text="New game" if g.game_over else "Deal")
         self.bet_spin.config(state="normal" if can_deal else "disabled")
 
-    def _draw_table(self):
+    def _draw_table(self) -> None:
         g = self.game
         c = self.canvas
         c.delete("all")
@@ -211,14 +217,14 @@ class BlackjackApp:
                 self._draw_card(xbase + i * (CARD_W + 10), 190, card)
 
     @staticmethod
-    def _label(name, hand, hide_hole):
+    def _label(name: str, hand: list, hide_hole: bool) -> str:
         if not hand:
             return name
         if hide_hole:
             return f"{name}: ?"
         return f"{name}: {hand_value(hand)}"
 
-    def _draw_card(self, x, y, card, face_down=False):
+    def _draw_card(self, x: int, y: int, card: Any, face_down: bool = False) -> None:
         c = self.canvas
         if face_down:
             c.create_rectangle(x, y, x + CARD_W, y + CARD_H, fill="#1d3a8a",
@@ -235,7 +241,8 @@ class BlackjackApp:
                       font=("Helvetica", 30), text=card.suit)
 
 
-def run():
+def run() -> None:
+    """Launch the Blackjack application."""
     root = tk.Tk()
     BlackjackApp(root)
     root.mainloop()
