@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any, Callable, List, Optional, Tuple
 from tkinter import messagebox
 from .tooltip import CanvasItemTooltip, Tooltip
-from .ui_text import hand_total_label, status_message
+from .ui_text import clamp_bet, hand_total_label, status_message
 from .guide import WelcomeGuide
 
 from .game import (DEALER_TURN, PLAYER_TURN, ROUND_OVER, Card, Game,
@@ -38,7 +38,7 @@ CARD_STEP = 48
 ANIM_FRAMES = 18
 ANIM_MS = 16
 DEALER_DELAY_MS = 450
-MIN_WIDTH, MIN_HEIGHT = 900, 650
+MIN_WIDTH, MIN_HEIGHT = 900, 700
 TOOLTIP_TEXTS = {
     "deal": "Start a new round with your current bet.",
     "hit": "Take one more card. Go over 21 and you bust.",
@@ -85,16 +85,20 @@ class BlackjackApp:
         self.status_var = tk.StringVar()
         self.bet_var = tk.IntVar(value=0)
         shell = tk.Frame(root, bg=TABLE)
-        shell.pack(fill="both", expand=True, padx=22, pady=18)
+        shell.grid(row=0, column=0, sticky="nsew", padx=18, pady=12)
+        root.grid_rowconfigure(0, weight=1)
+        root.grid_columnconfigure(0, weight=1)
+        shell.grid_columnconfigure(0, weight=1)
+        shell.grid_rowconfigure(1, weight=1)
         top = tk.Frame(shell, bg=TABLE)
-        top.pack(fill="x", pady=(0, 12))
-        self.balance_canvas = tk.Canvas(top, width=210, height=46, bg=TABLE, highlightthickness=0)
+        top.grid(row=0, column=0, sticky="ew", pady=(0, 8))
+        self.balance_canvas = tk.Canvas(top, width=250, height=68, bg=TABLE, highlightthickness=0)
         self.balance_canvas.pack(side="left")
         self._draw_coin(17, 23, 13)
-        self.balance_text = self.balance_canvas.create_text(41, 23, anchor="w", fill=CARD_WHITE,
-            font=("Segoe UI", 14, "bold"), text=f"Balance  {balance}")
-        self.bet_text = self.balance_canvas.create_text(41, 42, anchor="w", fill=GOLD,
-            font=("Segoe UI", 9), text="Bet  0")
+        self.balance_text = self.balance_canvas.create_text(41, 22, anchor="w", fill=CARD_WHITE,
+            font=("Segoe UI", 14, "bold"), text=f"Balance: {balance}")
+        self.bet_text = self.balance_canvas.create_text(41, 49, anchor="w", fill=GOLD,
+            font=("Segoe UI", 12, "bold"), text="Current bet: 0")
         self.tooltips: List[Tooltip] = [
             Tooltip(self.balance_canvas, TOOLTIP_TEXTS["balance"]),
         ]
@@ -105,38 +109,49 @@ class BlackjackApp:
             if label == "Hint": self.tooltips.append(Tooltip(button, TOOLTIP_TEXTS["hint"]))
 
         self.table = tk.Canvas(shell, bg=TABLE, highlightthickness=0)
-        self.table.pack(fill="both", expand=True)
+        self.table.grid(row=1, column=0, sticky="nsew")
         self.table.bind("<Configure>", lambda _event: self.refresh())
+        controls = tk.Frame(shell, bg="#081f19", padx=10, pady=5, height=166)
+        controls.grid(row=2, column=0, sticky="ew")
+        controls.grid_propagate(False)
         self.message_var = tk.StringVar(value="Place your bet to begin")
-        self.message_label = tk.Label(shell, textvariable=self.message_var, bg="#0a241d", fg=GOLD,
+        self.message_label = tk.Label(controls, textvariable=self.message_var, bg="#0a241d", fg=GOLD,
             font=("Segoe UI", 12, "bold"), padx=20, pady=9, relief="flat")
-        self.message_label.pack(pady=(10, 10))
+        self.message_label.grid(row=0, column=0, sticky="ew", pady=(2, 4))
 
-        bar = tk.Frame(shell, bg="#081f19", padx=12, pady=10)
-        bar.pack(fill="x")
-        tk.Label(bar, text="BET", bg="#081f19", fg=GOLD, font=("Segoe UI", 12, "bold")).pack(side="left", padx=(2, 8))
+        bet_row = tk.Frame(controls, bg="#081f19")
+        bet_row.grid(row=1, column=0, sticky="ew", pady=2)
+        tk.Label(bet_row, text="BET", bg="#081f19", fg=GOLD, font=("Segoe UI", 12, "bold")).pack(side="left", padx=(2, 10))
         self.chip_buttons: List[tk.Canvas] = []
+        self.chip_values = (5, 10, 25, 100)
         for value in (5, 10, 25, 100):
-            chip = tk.Canvas(bar, width=48, height=48, bg="#081f19", highlightthickness=0, cursor="hand2")
+            chip = tk.Canvas(bet_row, width=44, height=44, bg="#081f19", highlightthickness=0, cursor="hand2")
             chip.pack(side="left", padx=3)
-            self.draw_chip(chip, 24, 24, 20, str(value))
+            self.draw_chip(chip, 22, 22, 18, str(value))
             chip.bind("<Button-1>", lambda _event, amount=value: self.add_bet(amount))
             self.tooltips.append(Tooltip(chip, TOOLTIP_TEXTS["chip"].format(amount=value)))
             self.chip_buttons.append(chip)
-        clear_button = self._make_button(bar, "Clear Bet  [C]", self.clear_bet, primary=False)
-        clear_button.pack(side="left", padx=(10, 18))
+        self.current_bet_label = tk.Label(bet_row, text="Current bet: 0", bg="#081f19", fg=CARD_WHITE,
+                                          font=("Segoe UI", 12, "bold"), padx=12)
+        self.current_bet_label.pack(side="left")
+        clear_button = self._make_button(bet_row, "Clear Bet  [C]", self.clear_bet, primary=False)
+        clear_button.pack(side="left", padx=5)
         self.tooltips.append(Tooltip(clear_button, TOOLTIP_TEXTS["clear"]))
-        self.deal_btn = self._make_button(bar, "Deal  [↵]", self.deal, primary=True)
-        self.hit_btn = self._make_button(bar, "Hit  [H]", self.hit, primary=False)
-        self.stand_btn = self._make_button(bar, "Stand  [S]", self.stand, primary=False)
-        self.double_btn = self._make_button(bar, "Double", self.double_down, primary=False)
-        self.split_btn = self._make_button(bar, "Split", self.split, primary=False)
+        action_row = tk.Frame(controls, bg="#081f19")
+        action_row.grid(row=2, column=0, sticky="ew", pady=2)
+        tk.Label(action_row, text="ACTIONS", bg="#081f19", fg=GOLD,
+                 font=("Segoe UI", 12, "bold")).pack(side="left", padx=(2, 10))
+        self.deal_btn = self._make_button(action_row, "Deal [Enter]", self.deal, primary=True)
+        self.hit_btn = self._make_button(action_row, "Hit [H]", self.hit, primary=False)
+        self.stand_btn = self._make_button(action_row, "Stand [S]", self.stand, primary=False)
+        self.double_btn = self._make_button(action_row, "Double", self.double_down, primary=False)
+        self.split_btn = self._make_button(action_row, "Split", self.split, primary=False)
         for button in (self.deal_btn, self.hit_btn, self.stand_btn, self.double_btn, self.split_btn):
-            button.pack(side="left", padx=3)
+            button.pack(side="left", padx=4, ipadx=4, ipady=1)
         for button, key in ((self.deal_btn, "deal"), (self.hit_btn, "hit"),
                             (self.stand_btn, "stand"), (self.double_btn, "double"),
                             (self.split_btn, "split")):
-            wrapper = tk.Frame(bar, bg="#081f19")
+            wrapper = tk.Frame(action_row, bg="#081f19")
             button.pack_forget()
             # Keep each wrapper in the original control order so the actions stay visible.
             wrapper.pack(side="left", padx=3)
@@ -209,7 +224,10 @@ class BlackjackApp:
         """Add a chip amount to the current bet when betting is open."""
         if self.game.phase not in ("betting", ROUND_OVER) or self.animating:
             return
-        self.bet_var.set(self.bet_var.get() + amount)
+        new_bet = clamp_bet(self.bet_var.get(), amount, self.game.balance)
+        if new_bet == self.bet_var.get() and amount > 0:
+            self.message_var.set(f"Bet can't exceed your balance ({self.game.balance})")
+        self.bet_var.set(new_bet)
         self.refresh()
 
     def clear_bet(self) -> None:
@@ -293,10 +311,11 @@ class BlackjackApp:
         save_data(str(self.save_path), game.balance, game.stats)
         self.balance_canvas.itemconfigure(self.balance_text, text=f"Balance  {self._balance_value}")
         self.balance_canvas.itemconfigure(self.bet_text, text=f"Bet  {self.bet_var.get()}")
-        self.message_var.set(game.message)
         change = game.balance - self._last_game_balance
-        prompt = status_message(game.phase, change, game.message)
+        prompt = status_message(game.phase, change, game.message,
+                                self.bet_var.get(), game.balance)
         self.message_var.set(prompt)
+        self.current_bet_label.configure(text=f"Current bet: {self.bet_var.get()}")
         outcome = game.message.lower()
         banner = ("#245d43" if "win" in outcome else "#743a40" if "lose" in outcome or "bust" in outcome
                   else "#66572f" if "push" in outcome else "#0a241d")
@@ -306,7 +325,8 @@ class BlackjackApp:
             self._last_game_balance = game.balance
         self._draw_table()
         available = not self.animating
-        actions = {self.deal_btn: game.phase not in (PLAYER_TURN, DEALER_TURN),
+        valid_bet = 1 <= self.bet_var.get() <= game.balance
+        actions = {self.deal_btn: game.phase not in (PLAYER_TURN, DEALER_TURN) and valid_bet,
                    self.hit_btn: game.phase == PLAYER_TURN,
                    self.stand_btn: game.phase == PLAYER_TURN,
                    self.double_btn: game.can_double_down,
@@ -323,7 +343,15 @@ class BlackjackApp:
             # Include phase-specific disabled guidance without changing normal hints.
             wrapper._disabled_reason = reason
         for chip in self.chip_buttons:
-            chip.configure(state="normal" if game.phase not in (PLAYER_TURN, DEALER_TURN) and available else "disabled")
+            value = self.chip_values[self.chip_buttons.index(chip)]
+            chip.configure(state="normal" if game.phase not in (PLAYER_TURN, DEALER_TURN)
+                           and available and value <= max(0, game.balance - self.bet_var.get()) else "disabled")
+        self._pulse_deal(game.phase not in (PLAYER_TURN, DEALER_TURN) and not valid_bet)
+
+    def _pulse_deal(self, active: bool) -> None:
+        """Highlight Deal while a valid wager is the next required action."""
+        self.deal_btn.configure(highlightthickness=2 if active else 0,
+                                highlightbackground=GOLD if active else TABLE)
 
     def _draw_table(self) -> None:
         """Draw the felt surface, dealer and player hands."""
@@ -334,17 +362,18 @@ class BlackjackApp:
         self._rounded_rect(canvas, 15, 14, width - 15, height - 14, 27, TABLE_FELT)
         canvas.create_oval(40, 30, width - 40, height - 30, outline="#1c684e", width=2)
         center_x = width // 2
-        self.draw_badge(canvas, center_x, 40, "DEALER", None)
         hide_hole = self.game.phase == PLAYER_TURN
+        dealer_label = "DEALER · ?" if hide_hole else ("DEALER" if not self.game.dealer else f"DEALER · {hand_value(self.game.dealer)}")
+        self.draw_badge(canvas, center_x, 40, dealer_label, None)
         self._draw_hand(self.game.dealer, center_x, 119, hide_hole, False)
         total_y = height - 48
         for index, cards in enumerate(self.game.hands):
             hand_x = center_x if len(self.game.hands) == 1 else width * (0.30 if index == 0 else 0.70)
             active = len(self.game.hands) > 1 and self.game.phase == PLAYER_TURN and index == self.game.active_hand
-            badge = hand_total_label(cards)
+            badge = hand_total_label(cards) if cards else ""
+            label = "YOU" if len(self.game.hands) == 1 else f"HAND {index + 1}"
             self.draw_badge(canvas, int(hand_x), total_y,
-                            ("PLAYER " if len(self.game.hands) == 1 else f"HAND {index + 1} ") + badge,
-                            None, active)
+                            f"{label} · {badge}" if badge else label, None, active)
             self._draw_hand(cards, int(hand_x), total_y - 63, False, active)
 
     def _draw_hand(self, cards: List[Card], center_x: int, y: int, hide_hole: bool, active: bool) -> None:

@@ -1,7 +1,12 @@
 """Pure presentation helpers for Blackjack UI text."""
 from typing import List
 
-from .game import Card, DEALER_TURN, PLAYER_TURN, ROUND_OVER, hand_value
+from .game import BETTING, Card, DEALER_TURN, PLAYER_TURN, ROUND_OVER, hand_value
+
+
+def clamp_bet(current_bet: int, chip_value: int, balance: int) -> int:
+    """Add a chip to a bet while limiting it to the available balance."""
+    return min(max(0, current_bet + chip_value), max(0, balance))
 
 
 def hand_total_label(cards: List[Card]) -> str:
@@ -16,7 +21,8 @@ def hand_total_label(cards: List[Card]) -> str:
     return f"{total} · Soft 17" if soft and total == 17 else f"{total}"
 
 
-def status_message(phase: str, balance_change: int = 0, message: str = "") -> str:
+def status_message(phase: str, balance_change: int = 0, message: str = "",
+                   bet: int = 0, balance: int = 0) -> str:
     """Build a clear next-action prompt from the game phase and outcome."""
     if phase == PLAYER_TURN:
         return "Your turn: Hit to take a card, Stand to hold"
@@ -35,4 +41,8 @@ def status_message(phase: str, balance_change: int = 0, message: str = "") -> st
         else:
             result = message or "Round complete."
         return f"{result} Press Deal for a new round."
-    return "Step 1: Choose your bet, then press Deal"
+    if bet <= 0:
+        return "Step 1: Pick your chips, then press the DEAL button · Add a chip to your bet first"
+    if bet > balance:
+        return f"Bet can't exceed your balance ({balance})"
+    return "Step 1: Pick your chips, then press the DEAL button"
