@@ -1,0 +1,152 @@
+"""Tkinter user interface for Blackjack."""
+import tkinter as tk
+from tkinter import messagebox
+
+from .game import (BETTING, DEALER_TURN, PLAYER_TURN, ROUND_OVER, Game,
+                   hand_value)
+
+TABLE = "#0b6e4f"
+CARD_W, CARD_H = 76, 108
+DEALER_DELAY_MS = 700
+
+
+class BlackjackApp:
+    def __init__(self, root):
+        self.root = root
+        self.game = Game()
+        root.title("Blackjack")
+        root.configure(bg=TABLE)
+        root.resizable(False, False)
+
+        self.balance_var = tk.StringVar()
+        self.status_var = tk.StringVar()
+        self.bet_var = tk.IntVar(value=10)
+
+        top = tk.Frame(root, bg=TABLE)
+        top.pack(fill="x", padx=16, pady=(12, 0))
+        tk.Label(top, textvariable=self.balance_var, bg=TABLE, fg="white",
+                 font=("Helvetica", 14, "bold")).pack(side="left")
+
+        self.canvas = tk.Canvas(root, width=560, height=330, bg=TABLE,
+                                highlightthickness=0)
+        self.canvas.pack(padx=16, pady=8)
+
+        tk.Label(root, textvariable=self.status_var, bg=TABLE, fg="#ffe066",
+                 font=("Helvetica", 15, "bold")).pack(pady=(0, 8))
+
+        controls = tk.Frame(root, bg=TABLE)
+        controls.pack(pady=(0, 14))
+        tk.Label(controls, text="Bet:", bg=TABLE, fg="white").pack(side="left")
+        self.bet_spin = tk.Spinbox(controls, from_=1, to=1000, width=5,
+                                   textvariable=self.bet_var)
+        self.bet_spin.pack(side="left", padx=(4, 12))
+        self.deal_btn = tk.Button(controls, text="Deal", width=8,
+                                  command=self.deal)
+        self.hit_btn = tk.Button(controls, text="Hit", width=8,
+                                 command=self.hit)
+        self.stand_btn = tk.Button(controls, text="Stand", width=8,
+                                   command=self.stand)
+        for b in (self.deal_btn, self.hit_btn, self.stand_btn):
+            b.pack(side="left", padx=4)
+
+        self.refresh()
+
+    # ----- actions -----
+    def deal(self):
+        if self.game.game_over:
+            self.game.reset()
+            self.refresh()
+            return
+        try:
+            self.game.start_round(self.bet_var.get())
+        except (ValueError, tk.TclError) as e:
+            messagebox.showwarning("Invalid bet", str(e))
+            return
+        self.refresh()
+        self._maybe_run_dealer()
+
+    def hit(self):
+        self.game.hit()
+        self.refresh()
+        self._maybe_run_dealer()
+
+    def stand(self):
+        self.game.stand()
+        self.refresh()
+        self._maybe_run_dealer()
+
+    def _maybe_run_dealer(self):
+        if self.game.phase == DEALER_TURN:
+            self.root.after(DEALER_DELAY_MS, self._dealer_tick)
+
+    def _dealer_tick(self):
+        if self.game.phase != DEALER_TURN:
+            return
+        drew = self.game.dealer_step()
+        self.refresh()
+        if drew:
+            self.root.after(DEALER_DELAY_MS, self._dealer_tick)
+
+    # ----- drawing -----
+    def refresh(self):
+        g = self.game
+        self.balance_var.set(f"Balance: {g.balance}")
+        self.status_var.set(g.message)
+        self._draw_table()
+
+        in_play = g.phase == PLAYER_TURN
+        self.hit_btn.config(state="normal" if in_play else "disabled")
+        self.stand_btn.config(state="normal" if in_play else "disabled")
+        can_deal = g.phase in (BETTING, ROUND_OVER)
+        self.deal_btn.config(state="normal" if can_deal else "disabled",
+                             text="New game" if g.game_over else "Deal")
+        self.bet_spin.config(state="normal" if can_deal else "disabled")
+
+    def _draw_table(self):
+        g = self.game
+        c = self.canvas
+        c.delete("all")
+        hide_hole = g.phase == PLAYER_TURN
+
+        c.create_text(10, 8, anchor="nw", fill="white",
+                      font=("Helvetica", 12, "bold"),
+                      text=self._label("Dealer", g.dealer, hide_hole))
+        for i, card in enumerate(g.dealer):
+            self._draw_card(10 + i * (CARD_W + 10), 32, card,
+                            face_down=(hide_hole and i == 1))
+
+        c.create_text(10, 166, anchor="nw", fill="white",
+                      font=("Helvetica", 12, "bold"),
+                      text=self._label("You", g.player, False))
+        for i, card in enumerate(g.player):
+            self._draw_card(10 + i * (CARD_W + 10), 190, card)
+
+    @staticmethod
+    def _label(name, hand, hide_hole):
+        if not hand:
+            return name
+        if hide_hole:
+            return f"{name}: ?"
+        return f"{name}: {hand_value(hand)}"
+
+    def _draw_card(self, x, y, card, face_down=False):
+        c = self.canvas
+        if face_down:
+            c.create_rectangle(x, y, x + CARD_W, y + CARD_H, fill="#1d3a8a",
+                               outline="white", width=2)
+            c.create_rectangle(x + 8, y + 8, x + CARD_W - 8, y + CARD_H - 8,
+                               outline="#9db4ff")
+            return
+        color = "#c0392b" if card.is_red else "#111111"
+        c.create_rectangle(x, y, x + CARD_W, y + CARD_H, fill="white",
+                           outline="#333", width=2)
+        c.create_text(x + 8, y + 8, anchor="nw", fill=color,
+                      font=("Helvetica", 14, "bold"), text=card.rank)
+        c.create_text(x + CARD_W / 2, y + CARD_H / 2, fill=color,
+                      font=("Helvetica", 30), text=card.suit)
+
+
+def run():
+    root = tk.Tk()
+    BlackjackApp(root)
+    root.mainloop()
