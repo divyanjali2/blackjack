@@ -96,6 +96,30 @@ def dealer_should_hit(hand):
     return hand_value(hand) < 17
 
 
+def recommend_move(player_hand, dealer_upcard, can_double, can_split):
+    """Return a practical basic-strategy move for a multi-deck game."""
+    up = 11 if dealer_upcard.rank == "A" else (10 if dealer_upcard.rank in ("10", "J", "Q", "K") else int(dealer_upcard.rank))
+    total = hand_value(player_hand)
+    if can_split and len(player_hand) == 2 and player_hand[0].rank == player_hand[1].rank:
+        pair = player_hand[0].rank
+        if pair in ("A", "8") or (pair == "9" and up not in (7, 10, 11)) or (pair == "7" and up <= 7) or (pair == "6" and up <= 6) or (pair == "4" and up in (5, 6)) or (pair == "2" and up <= 7) or (pair == "3" and up <= 7):
+            return "split"
+    soft = any(card.rank == "A" for card in player_hand) and total <= 21
+    if soft and len(player_hand) > 1:
+        hard_total = total - 10
+        if hard_total in (13, 14) and up in (5, 6) and can_double: return "double"
+        if hard_total in (15, 16) and up in (4, 5, 6) and can_double: return "double"
+        if hard_total == 17 and up in (3, 4, 5, 6) and can_double: return "double"
+        if total == 18 and up in (3, 4, 5, 6) and can_double: return "double"
+        return "stand" if total >= 19 or (total == 18 and up <= 8) else "hit"
+    if total >= 17: return "stand"
+    if 13 <= total <= 16: return "stand" if 2 <= up <= 6 else "hit"
+    if total == 12: return "stand" if 4 <= up <= 6 else "hit"
+    if can_double and ((total == 11) or (total == 10 and up <= 9) or (total == 9 and 3 <= up <= 6)):
+        return "double"
+    return "hit"
+
+
 # ---------- Game state / turn logic ----------
 class Game:
     def __init__(self, balance=100, rng=None, stats=None):

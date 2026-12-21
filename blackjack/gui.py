@@ -4,7 +4,7 @@ from tkinter import messagebox
 from pathlib import Path
 
 from .game import (BETTING, DEALER_TURN, PLAYER_TURN, ROUND_OVER, Game,
-                   hand_value, load_save, save_data)
+                   hand_value, load_save, save_data, recommend_move)
 
 TABLE = "#0b6e4f"
 CARD_W, CARD_H = 76, 108
@@ -54,6 +54,9 @@ class BlackjackApp:
         tk.Button(top, text="Stats", width=8, command=self.show_stats).pack(
             side="right", padx=6
         )
+        tk.Button(top, text="Hint", width=8, command=self.show_hint).pack(
+            side="right", padx=6
+        )
 
         self.canvas = tk.Canvas(root, width=560, height=330, bg=TABLE,
                                 highlightthickness=0)
@@ -68,6 +71,9 @@ class BlackjackApp:
         self.bet_spin = tk.Spinbox(controls, from_=1, to=1000, width=5,
                                    textvariable=self.bet_var)
         self.bet_spin.pack(side="left", padx=(4, 12))
+        for amount in (5, 10, 25):
+            tk.Button(controls, text=str(amount), width=3,
+                      command=lambda value=amount: self.bet_var.set(value)).pack(side="left", padx=2)
         self.deal_btn = tk.Button(controls, text="Deal", width=8,
                                   command=self.deal)
         self.hit_btn = tk.Button(controls, text="Hit", width=8,
@@ -82,6 +88,16 @@ class BlackjackApp:
                   self.split_btn):
             b.pack(side="left", padx=4)
 
+        root.bind_all("<KeyPress-h>", lambda event: self._shortcut(self.hit))
+        root.bind_all("<KeyPress-H>", lambda event: self._shortcut(self.hit))
+        root.bind_all("<KeyPress-s>", lambda event: self._shortcut(self.stand))
+        root.bind_all("<KeyPress-S>", lambda event: self._shortcut(self.stand))
+        root.bind_all("<KeyPress-d>", lambda event: self._shortcut(self.double_down))
+        root.bind_all("<KeyPress-D>", lambda event: self._shortcut(self.double_down))
+        root.bind_all("<KeyPress-p>", lambda event: self._shortcut(self.split))
+        root.bind_all("<KeyPress-P>", lambda event: self._shortcut(self.split))
+        root.bind_all("<Return>", lambda event: self._shortcut(self.deal))
+
         self.refresh()
 
     def show_rules(self):
@@ -93,6 +109,21 @@ class BlackjackApp:
             f"Hands played: {stats['hands_played']}", f"Wins: {stats['wins']}",
             f"Losses: {stats['losses']}", f"Pushes: {stats['pushes']}",
             f"Biggest win: {stats['biggest_win']}")))
+
+    def show_hint(self):
+        g = self.game
+        if g.phase != PLAYER_TURN:
+            self.status_var.set("Hint is available during your turn.")
+            return
+        suggestion = recommend_move(g.player, g.dealer[0], g.can_double_down, g.can_split)
+        self.status_var.set(f"Hint: {suggestion.capitalize()}")
+
+    @staticmethod
+    def _shortcut(action):
+        try:
+            action()
+        except ValueError:
+            pass
 
     # ----- actions -----
     def deal(self):

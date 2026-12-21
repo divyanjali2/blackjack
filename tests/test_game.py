@@ -5,7 +5,7 @@ from pathlib import Path
 
 from blackjack.game import (BETTING, PLAYER_TURN, ROUND_OVER, Card, Game,
                             Deck, dealer_should_hit, hand_value, is_blackjack,
-                            load_save, save_data)
+                            load_save, save_data, recommend_move)
 
 
 def hand(*ranks):
@@ -199,6 +199,26 @@ class ShoeAndStatsTests(unittest.TestCase):
         g._settle()
         self.assertEqual(g.stats["hands_played"], 1)
         self.assertEqual(g.stats["losses"], 1)
+
+
+class StrategyTests(unittest.TestCase):
+    def test_well_known_basic_strategy_cases(self):
+        cases = [
+            (("8", "8"), "6", True, True, "split"),
+            (("A", "A"), "10", True, True, "split"),
+            (("10", "10"), "6", True, True, "stand"),
+            (("10", "6"), "10", True, False, "hit"),
+            (("10", "6"), "5", True, False, "stand"),
+            (("5", "6"), "9", True, False, "double"),
+            (("5", "5"), "10", True, False, "hit"),
+            (("A", "7"), "6", True, False, "double"),
+            (("A", "7"), "9", False, False, "hit"),
+            (("10", "7"), "A", False, False, "stand"),
+        ]
+        for player, dealer, can_double, can_split, expected in cases:
+            with self.subTest(player=player, dealer=dealer):
+                self.assertEqual(recommend_move(hand(*player), hand(dealer)[0],
+                                 can_double, can_split), expected)
 
 
 if __name__ == "__main__":
