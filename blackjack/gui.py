@@ -137,10 +137,10 @@ class BlackjackApp:
                             (self.stand_btn, "stand"), (self.double_btn, "double"),
                             (self.split_btn, "split")):
             wrapper = tk.Frame(bar, bg="#081f19")
-            # The frame's hover target remains available while its button is disabled.
             button.pack_forget()
+            # Keep each wrapper in the original control order so the actions stay visible.
+            wrapper.pack(side="left", padx=3)
             button.pack(in_=wrapper, side="left")
-            wrapper.pack_forget()
             self.tooltips.append(Tooltip(wrapper, TOOLTIP_TEXTS[key]))
             button._tooltip_wrapper = wrapper
 
@@ -316,8 +316,6 @@ class BlackjackApp:
         self._set_buttons_enabled(available)
         for button in (self.deal_btn, self.hit_btn, self.stand_btn, self.double_btn, self.split_btn):
             wrapper = button._tooltip_wrapper
-            if not wrapper.winfo_manager():
-                wrapper.pack(side="left", padx=3)
             reason = ("Place a bet first" if button is self.deal_btn and self.bet_var.get() <= 0
                       else "Not your turn" if button is not self.deal_btn and game.phase != PLAYER_TURN
                       else "Need a matching pair and enough balance" if button is self.split_btn
