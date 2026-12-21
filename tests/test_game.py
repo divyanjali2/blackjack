@@ -1,8 +1,11 @@
 import random
+import tempfile
 import unittest
+from pathlib import Path
 
 from blackjack.game import (BETTING, PLAYER_TURN, ROUND_OVER, Card, Game,
-                            dealer_should_hit, hand_value, is_blackjack)
+                            Deck, dealer_should_hit, hand_value, is_blackjack,
+                            load_save, save_data)
 
 
 def hand(*ranks):
@@ -164,6 +167,38 @@ class SplitTests(unittest.TestCase):
         self.assertEqual(g.phase, "dealer")
         g.play_dealer()
         self.assertEqual(g.balance, 120)
+
+
+class ShoeAndStatsTests(unittest.TestCase):
+    def test_shoe_has_six_decks_and_reshuffles_below_quarter(self):
+        deck = Deck(random.Random(1))
+        self.assertEqual(len(deck.cards), 312)
+        deck.cards = deck.cards[:77]
+        deck.maybe_reshuffle()
+        self.assertEqual(len(deck.cards), 312)
+        deck.cards = deck.cards[:78]
+        deck.maybe_reshuffle()
+        self.assertEqual(len(deck.cards), 78)
+
+    def test_load_missing_corrupt_and_roundtrip(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "stats.json"
+            self.assertEqual(load_save(path), (100, {"hands_played": 0, "wins": 0,
+                             "losses": 0, "pushes": 0, "biggest_win": 0}))
+            path.write_text("{broken", encoding="utf-8")
+            self.assertEqual(load_save(path)[0], 100)
+            stats = {"hands_played": 2, "wins": 1, "losses": 1,
+                     "pushes": 0, "biggest_win": 10}
+            save_data(path, 110, stats)
+            self.assertEqual(load_save(path), (110, stats))
+
+    def test_stats_count_hand_result(self):
+        g = Game(balance=100, rng=random.Random(1))
+        g.phase = PLAYER_TURN
+        g.player, g.dealer, g.bet = hand("10", "9"), hand("10", "Q"), 10
+        g._settle()
+        self.assertEqual(g.stats["hands_played"], 1)
+        self.assertEqual(g.stats["losses"], 1)
 
 
 if __name__ == "__main__":

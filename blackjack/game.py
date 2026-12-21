@@ -1,6 +1,8 @@
 """Blackjack game logic. No UI code here, so it is easy to test and reuse."""
 import random
+import json
 from dataclasses import dataclass
+from pathlib import Path
 
 SUITS = ["♠", "♥", "♦", "♣"]
 RANKS = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"]
@@ -22,18 +24,49 @@ class Card:
 
 
 class Deck:
-    def __init__(self, rng=None):
+    def __init__(self, rng=None, decks=6):
         self._rng = rng or random.Random()
+        self.decks = decks
         self._refill()
 
     def _refill(self):
-        self.cards = [Card(r, s) for s in SUITS for r in RANKS]
+        self.cards = [Card(r, s) for _ in range(self.decks) for s in SUITS for r in RANKS]
         self._rng.shuffle(self.cards)
 
     def draw(self):
         if not self.cards:
             self._refill()
         return self.cards.pop()
+
+    def maybe_reshuffle(self):
+        if len(self.cards) < self.decks * 52 * 0.25:
+            self._refill()
+
+
+DEFAULT_STATS = {"hands_played": 0, "wins": 0, "losses": 0,
+                 "pushes": 0, "biggest_win": 0}
+
+
+def load_save(path, default_balance=100):
+    """Load persisted balance and stats, falling back safely on invalid data."""
+    try:
+        with open(path, "r", encoding="utf-8") as stream:
+            data = json.load(stream)
+        stats = dict(DEFAULT_STATS)
+        stats.update({key: int(value) for key, value in data["stats"].items()
+                      if key in stats and isinstance(value, (int, float))})
+        balance = int(data["balance"])
+        if balance < 0:
+            raise ValueError("negative balance")
+        return balance, stats
+    except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError):
+        return default_balance, dict(DEFAULT_STATS)
+
+
+def save_data(path, balance, stats):
+    """Save balance and statistics as JSON."""
+    with open(path, "w", encoding="utf-8") as stream:
+        json.dump({"balance": balance, "stats": stats}, stream, indent=2)
 
 
 # ---------- Rule engine ----------
@@ -65,10 +98,13 @@ def dealer_should_hit(hand):
 
 # ---------- Game state / turn logic ----------
 class Game:
-    def __init__(self, balance=100, rng=None):
+    def __init__(self, balance=100, rng=None, stats=None):
         self.start_balance = balance
         self.balance = balance
         self.deck = Deck(rng)
+        self.stats = dict(DEFAULT_STATS)
+        if stats:
+            self.stats.update(stats)
         self.player = []
         self.hands = [self.player]
         self.bets = [0]
@@ -91,6 +127,7 @@ class Game:
             raise ValueError("Round already in progress.")
         if not 1 <= bet <= self.balance:
             raise ValueError(f"Bet must be between 1 and {self.balance}.")
+        self.deck.maybe_reshuffle()
         self.bet = bet
         self.player = [self.deck.draw(), self.deck.draw()]
         self.hands = [self.player]
@@ -105,7 +142,7 @@ class Game:
 
     def hit(self):
         self._require(PLAYER_TURN)
-        current = self.hands[self.active_hand]
+        current = self.player if len(self.hands) == 1 else self.hands[self.active_hand]
         current.append(self.deck.draw())
         if hand_value(current) > 21 and len(self.hands) == 1:
             self._settle()
@@ -187,38 +224,51 @@ class Game:
             raise ValueError(f"Not allowed during '{self.phase}' phase.")
 
     def _settle(self):
+        if self.phase == ROUND_OVER:
+            return
+        if len(self.hands) == 1:
+            self.hands[0] = self.player
         if len(self.hands) > 1:
             for cards, wager in zip(self.hands, self.bets):
-                self._settle_hand(cards, wager)
+                self._settle_hand(cards, wager, count=False)
+            self.stats["hands_played"] += 2
             self.phase = ROUND_OVER
             return
-        self._settle_hand(self.player, self.bet)
+        self._settle_hand(self.player, self.bet, count=True)
         self.phase = ROUND_OVER
         if self.balance <= 0:
             self.message += " You're out of money!"
 
-    def _settle_hand(self, player, wager):
+    def _settle_hand(self, player, wager, count=True):
         p, d = hand_value(player), hand_value(self.dealer)
+        before = self.balance
+        result = "push"
         if p > 21:
             self.balance -= wager
             self.message = "Bust! You lose."
-            return
-        if len(self.hands) == 1 and is_blackjack(player) and is_blackjack(self.dealer):
+            result = "loss"
+        elif len(self.hands) == 1 and is_blackjack(player) and is_blackjack(self.dealer):
             self.message = "Both have Blackjack. Push."
         elif len(self.hands) == 1 and is_blackjack(player):
             self.balance += int(wager * 1.5)
             self.message = "Blackjack! You win 1.5x."
+            result = "win"
         elif is_blackjack(self.dealer):
             self.balance -= wager
             self.message = "Dealer has Blackjack. You lose."
-        elif p > 21:
-            self.balance -= wager
-            self.message = "Bust! You lose."
+            result = "loss"
         elif d > 21 or p > d:
             self.balance += wager
             self.message = "You win!"
+            result = "win"
         elif p < d:
             self.balance -= wager
             self.message = "Dealer wins."
+            result = "loss"
         else:
             self.message = "Push (tie)."
+        if count:
+            self.stats["hands_played"] += 1
+        self.stats["wins" if result == "win" else "losses" if result == "loss" else "pushes"] += 1
+        if result == "win":
+            self.stats["biggest_win"] = max(self.stats["biggest_win"], self.balance - before)

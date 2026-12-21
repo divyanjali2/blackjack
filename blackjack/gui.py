@@ -1,9 +1,10 @@
 """Tkinter user interface for Blackjack."""
 import tkinter as tk
 from tkinter import messagebox
+from pathlib import Path
 
 from .game import (BETTING, DEALER_TURN, PLAYER_TURN, ROUND_OVER, Game,
-                   hand_value)
+                   hand_value, load_save, save_data)
 
 TABLE = "#0b6e4f"
 CARD_W, CARD_H = 76, 108
@@ -32,7 +33,9 @@ RULES_TEXT = (
 class BlackjackApp:
     def __init__(self, root):
         self.root = root
-        self.game = Game()
+        self.save_path = Path(__file__).resolve().parent.parent / "stats.json"
+        balance, stats = load_save(self.save_path)
+        self.game = Game(balance=balance, stats=stats)
         root.title("Blackjack")
         root.configure(bg=TABLE)
         root.resizable(False, False)
@@ -47,6 +50,9 @@ class BlackjackApp:
                  font=("Helvetica", 14, "bold")).pack(side="left")
         tk.Button(top, text="Rules", width=8, command=self.show_rules).pack(
             side="right"
+        )
+        tk.Button(top, text="Stats", width=8, command=self.show_stats).pack(
+            side="right", padx=6
         )
 
         self.canvas = tk.Canvas(root, width=560, height=330, bg=TABLE,
@@ -80,6 +86,13 @@ class BlackjackApp:
 
     def show_rules(self):
         messagebox.showinfo("Blackjack Rules", RULES_TEXT)
+
+    def show_stats(self):
+        stats = self.game.stats
+        messagebox.showinfo("Blackjack Stats", "\n".join((
+            f"Hands played: {stats['hands_played']}", f"Wins: {stats['wins']}",
+            f"Losses: {stats['losses']}", f"Pushes: {stats['pushes']}",
+            f"Biggest win: {stats['biggest_win']}")))
 
     # ----- actions -----
     def deal(self):
@@ -129,6 +142,7 @@ class BlackjackApp:
     # ----- drawing -----
     def refresh(self):
         g = self.game
+        save_data(self.save_path, g.balance, g.stats)
         self.balance_var.set(f"Balance: {g.balance}")
         self.status_var.set(g.message)
         self._draw_table()
