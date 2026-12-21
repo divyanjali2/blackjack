@@ -92,7 +92,7 @@ class BlackjackApp:
         shell.grid_rowconfigure(1, weight=1)
         top = tk.Frame(shell, bg=TABLE)
         top.grid(row=0, column=0, sticky="ew", pady=(0, 8))
-        self.balance_canvas = tk.Canvas(top, width=250, height=68, bg=TABLE, highlightthickness=0)
+        self.balance_canvas = tk.Canvas(top, width=250, height=76, bg=TABLE, highlightthickness=0)
         self.balance_canvas.pack(side="left")
         self._draw_coin(17, 23, 13)
         self.balance_text = self.balance_canvas.create_text(41, 22, anchor="w", fill=CARD_WHITE,
@@ -108,12 +108,13 @@ class BlackjackApp:
             button.pack(side="right", padx=4)
             if label == "Hint": self.tooltips.append(Tooltip(button, TOOLTIP_TEXTS["hint"]))
 
-        self.table = tk.Canvas(shell, bg=TABLE, highlightthickness=0)
+        self.table = tk.Canvas(shell, bg=TABLE, height=380, highlightthickness=0)
         self.table.grid(row=1, column=0, sticky="nsew")
-        self.table.bind("<Configure>", lambda _event: self.refresh())
-        controls = tk.Frame(shell, bg="#081f19", padx=10, pady=5, height=166)
+        self._resize_job: Optional[str] = None
+        self.table.bind("<Configure>", self._on_table_configure)
+        controls = tk.Frame(shell, bg="#081f19", padx=10, pady=5)
         controls.grid(row=2, column=0, sticky="ew")
-        controls.grid_propagate(False)
+        controls.grid_columnconfigure(0, weight=1)
         self.message_var = tk.StringVar(value="Place your bet to begin")
         self.message_label = tk.Label(controls, textvariable=self.message_var, bg="#0a241d", fg=GOLD,
             font=("Segoe UI", 12, "bold"), padx=20, pady=9, relief="flat")
