@@ -9,6 +9,11 @@ def clamp_bet(current_bet: int, chip_value: int, balance: int) -> int:
     return min(max(0, current_bet + chip_value), max(0, balance))
 
 
+def can_deal(phase: str, valid_bet: bool, game_over: bool) -> bool:
+    """Return whether Deal or New game can be pressed in the current phase."""
+    return phase not in (PLAYER_TURN, DEALER_TURN) and (valid_bet or game_over)
+
+
 def hand_total_label(cards: List[Card]) -> str:
     """Format a hand total, including soft 17 and bust states."""
     total = hand_value(cards)

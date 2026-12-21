@@ -6,7 +6,7 @@ from pathlib import Path
 from blackjack.game import (BETTING, PLAYER_TURN, ROUND_OVER, Card, Game,
                             Deck, dealer_should_hit, hand_value, is_blackjack,
                             load_save, save_data, recommend_move)
-from blackjack.ui_text import clamp_bet, hand_total_label, status_message
+from blackjack.ui_text import can_deal, clamp_bet, hand_total_label, status_message
 
 
 def hand(*ranks):
@@ -242,6 +242,12 @@ class UiTextTests(unittest.TestCase):
         self.assertIn("DEAL button", status_message(BETTING, bet=5, balance=15))
         self.assertEqual(status_message("dealer", bet=5, balance=15), "Dealer is playing...")
         self.assertIn("Press Deal", status_message(ROUND_OVER, 5, "You win!", 5, 15))
+
+    def test_deal_enabled_only_for_valid_wager_or_game_over(self):
+        self.assertFalse(can_deal(BETTING, False, False))
+        self.assertTrue(can_deal(BETTING, True, False))
+        self.assertTrue(can_deal(ROUND_OVER, False, True))
+        self.assertFalse(can_deal(PLAYER_TURN, True, False))
 
 
 if __name__ == "__main__":

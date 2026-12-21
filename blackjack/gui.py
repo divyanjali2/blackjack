@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any, Callable, List, Optional, Tuple
 from tkinter import messagebox
 from .tooltip import CanvasItemTooltip, Tooltip
-from .ui_text import clamp_bet, hand_total_label, status_message
+from .ui_text import can_deal, clamp_bet, hand_total_label, status_message
 from .guide import WelcomeGuide
 
 from .game import (DEALER_TURN, PLAYER_TURN, ROUND_OVER, Card, Game,
@@ -328,13 +328,14 @@ class BlackjackApp:
         self._draw_table()
         available = not self.animating
         valid_bet = 1 <= self.bet_var.get() <= game.balance
-        actions = {self.deal_btn: game.phase not in (PLAYER_TURN, DEALER_TURN) and valid_bet,
+        actions = {self.deal_btn: can_deal(game.phase, valid_bet, game.game_over),
                    self.hit_btn: game.phase == PLAYER_TURN,
                    self.stand_btn: game.phase == PLAYER_TURN,
                    self.double_btn: game.can_double_down,
                    self.split_btn: game.can_split}
         for button, wanted in actions.items():
             button._wanted = wanted  # type: ignore[attr-defined]
+        self.deal_btn.configure(text="New game" if game.game_over else "Deal [Enter]")
         self._set_buttons_enabled(available)
         for button in (self.deal_btn, self.hit_btn, self.stand_btn, self.double_btn, self.split_btn):
             wrapper = button._tooltip_wrapper
@@ -348,7 +349,7 @@ class BlackjackApp:
             value = self.chip_values[self.chip_buttons.index(chip)]
             chip.configure(state="normal" if game.phase not in (PLAYER_TURN, DEALER_TURN)
                            and available and value <= max(0, game.balance - self.bet_var.get()) else "disabled")
-        self._pulse_deal(game.phase not in (PLAYER_TURN, DEALER_TURN) and not valid_bet)
+        self._pulse_deal(can_deal(game.phase, valid_bet, game.game_over))
 
     def _pulse_deal(self, active: bool) -> None:
         """Highlight Deal while a valid wager is the next required action."""
